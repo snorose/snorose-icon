@@ -7,12 +7,16 @@ export { default as IllustrationBoxStarsCircle } from './il-box-stars-circle.svg
 export { default as IllustrationBoxStarsOpen } from './il-box-stars-open.svg';
 export { default as IllustrationCalendarEmpty } from './il-calendar-empty.svg';
 export { default as IllustrationClipboardSearch } from './il-clipboard-search.svg';
+export { default as IllustrationClockTrashcan } from './il-clock-trashcan.svg';
 export { default as IllustrationCommentEmpty } from './il-comment-empty.svg';
 export { default as IllustrationDefaultProfile } from './il-default-profile.svg';
 export { default as IllustrationEmailCheck } from './il-email-check.svg';
 export { default as IllustrationFlag } from './il-flag.svg';
+export { default as IllustrationFlaskPapers } from './il-flask-papers.svg';
+export { default as IllustrationFolderPhoto } from './il-folder-photo.svg';
 export { default as IllustrationFolderSearch } from './il-folder-search.svg';
 export { default as IllustrationHallOfFame } from './il-hall-of-fame.svg';
+export { default as IllustrationHeart } from './il-heart.svg';
 export { default as IllustrationIceCupBowl } from './il-ice-cup-bowl.svg';
 export { default as IllustrationLogoAboutSnoroseCloud } from './il-logo-about-snorose-cloud.svg';
 export { default as IllustrationLogoSnoroseCloud } from './il-logo-snorose-cloud.svg';
@@ -35,3 +39,4 @@ export { default as IllustrationStarHonorBoard } from './il-star-honor-board.svg
 export { default as IllustrationTaskComplete } from './il-task-complete.svg';
 export { default as IllustrationTaskFailed } from './il-task-failed.svg';
 export { default as IllustrationTrashcanCircle } from './il-trashcan-circle.svg';
+export { default as IllustrationTrophyPapers } from './il-trophy-papers.svg';
