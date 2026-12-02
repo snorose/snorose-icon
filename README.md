@@ -1,6 +1,12 @@
+<img src="src/icons/multi/ic-multi-cloud-logo.svg" alt="스노로즈 구름 로고" width="184" height="120" />
+
 # @snorose/icons
 
+![npm version](https://img.shields.io/npm/v/@snorose/icons?color=bfd7ec) ![License](https://img.shields.io/npm/l/@snorose/icons?color=e6f7b1) ![GitHub contributors](https://img.shields.io/github/contributors/snorose/snorose-icon?color=e6f7b1) ![npm downloads](https://img.shields.io/npm/dm/@snorose/icons?color=e6f7b1)
+
 스노로즈에서 사용하는 아이콘과 일러스트레이션을 React 컴포넌트 형태로 제공하는 패키지입니다.
+
+[아이콘 가이드 (Storybook) ↗](https://storybook.snorose.com/?path=/docs/foundations-iconography--docs)
 
 패키지는 다음 세 종류의 에셋을 제공합니다.
 
@@ -124,9 +130,30 @@ Multi Icon과 Illustration은 자체 색상을 가지므로 일반적으로 `col
 </button>
 ```
 
+## Release
+
+최초 설정 및 `RELEASE_AUTOMATION_ENABLED=true` 활성화 후 `dev → main` PR을 병합하면 다음 작업이 자동으로 처리됩니다.
+
+- minor 버전 업데이트 및 버전 커밋·태그 생성
+- 패키지 검증 및 npm 배포
+- GitHub 릴리스 노트 생성 및 `CHANGELOG.md` 업데이트
+- dev 동기화 PR 생성 및 필수 검사 통과 후 자동 병합
+
+수동 버전 업데이트나 `npm publish` 실행 없이 배포할 수 있습니다.
+변수가 미설정이거나 `false`이면 릴리스 전체를 건너뜁니다. 동기화 충돌·검사 실패 시 직접 확인해 주세요.
+최초 설정과 재시도 방법은 [배포 가이드](docs/release-guide.md)를 참고해 주세요.
+
 ## Docs
 
 - [@snorose-icons/naming-convention](docs/icon-naming-convention.md)
 - [@snorose-icons/versioning-convention](docs/package-versioning-convention.md)
 - [@snorose-icons/management](docs/icon-management.md)
 - [@snorose-icons/release](docs/release-guide.md)
+
+## Contributors
+
+![기여자 프로필](https://contrib.rocks/image?repo=snorose/snorose-icon)
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
