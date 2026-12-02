@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.0]
+
+## What's Changed
+* chore(release): v1.8.0 버전 및 릴리스 노트 동기화 by @snorose-icons-release[bot] in https://github.com/snorose/snorose-icon/pull/174
+* feat: 트로피·컵·플라스크·하트·폴더 일러스트 5종 추가 by @dawncoding in https://github.com/snorose/snorose-icon/pull/176
+* merge: dev to main (261202 ver.) by @dawncoding in https://github.com/snorose/snorose-icon/pull/177
+
+
+**Full Changelog**: https://github.com/snorose/snorose-icon/compare/v1.8.0...v1.9.0
+
 ## [1.8.0]
 
 ## What's Changed
