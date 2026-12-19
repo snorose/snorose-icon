@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.10.0]
+
+## What's Changed
+* chore(release): v1.9.0 버전 및 릴리스 노트 동기화 by @snorose-icons-release[bot] in https://github.com/snorose/snorose-icon/pull/178
+* feat: 퍼즐·캘린더·이력서·서류가방·왕관 일러스트 5종 추가 by @JiiminHa in https://github.com/snorose/snorose-icon/pull/180
+* merge: dev to main (261219 ver.) by @JiiminHa in https://github.com/snorose/snorose-icon/pull/181
+
+
+**Full Changelog**: https://github.com/snorose/snorose-icon/compare/v1.9.0...v1.10.0
+
 ## [1.9.0]
 
 ## What's Changed
