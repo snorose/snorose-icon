@@ -9,9 +9,12 @@ export { default as IllustrationBooksCertificate } from './il-books-certificate.
 export { default as IllustrationBookshelf } from './il-bookshelf.svg';
 export { default as IllustrationBoxStarsCircle } from './il-box-stars-circle.svg';
 export { default as IllustrationBoxStarsOpen } from './il-box-stars-open.svg';
+export { default as IllustrationBriefcaseSignpost } from './il-briefcase-signpost.svg';
 export { default as IllustrationCalendarEmpty } from './il-calendar-empty.svg';
+export { default as IllustrationCalendarStopwatch } from './il-calendar-stopwatch.svg';
 export { default as IllustrationClipboardSearch } from './il-clipboard-search.svg';
 export { default as IllustrationCommentEmpty } from './il-comment-empty.svg';
+export { default as IllustrationCrownComments } from './il-crown-comments.svg';
 export { default as IllustrationCup } from './il-cup.svg';
 export { default as IllustrationDefaultProfile } from './il-default-profile.svg';
 export { default as IllustrationDumbbellTowel } from './il-dumbbell-towel.svg';
@@ -43,7 +46,9 @@ export { default as IllustrationPeopleComments } from './il-people-comments.svg'
 export { default as IllustrationPhoneBooks } from './il-phone-books.svg';
 export { default as IllustrationPostEmpty } from './il-post-empty.svg';
 export { default as IllustrationPotPaper } from './il-pot-paper.svg';
+export { default as IllustrationPuzzle } from './il-puzzle.svg';
 export { default as IllustrationResidence } from './il-residence.svg';
+export { default as IllustrationResumeSearch } from './il-resume-search.svg';
 export { default as IllustrationScrapPostEmpty } from './il-scrap-post-empty.svg';
 export { default as IllustrationSnowGroundCircle } from './il-snow-ground-circle.svg';
 export { default as IllustrationSnowGround } from './il-snow-ground.svg';
