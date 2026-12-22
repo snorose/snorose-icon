@@ -11,13 +11,11 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+  contents: read
 
 jobs:
-  release:
-    name: 🚀 Release Package
+  build:
+    name: 📦 Prepare and Verify Package
     if: >-
       vars.RELEASE_AUTOMATION_ENABLED == 'true' &&
       github.event.pull_request.merged == true &&
@@ -25,18 +23,17 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
-      BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+    outputs:
+      release-sha: ${{ steps.persist.outputs.sha }}
+      setup: ${{ steps.npm-setup.outcome }}
+      prepare: ${{ steps.prepare.outcome }}
+      check: >-
+        ${{ steps.pack.outcome != 'skipped' && steps.pack.outcome ||
+            steps.package-check.outcome != 'skipped' && steps.package-check.outcome ||
+            steps.release-tests.outcome != 'skipped' && steps.release-tests.outcome ||
+            steps.dependencies.outcome }}
+      persist: ${{ steps.upload.outcome != 'skipped' && steps.upload.outcome || steps.persist.outcome }}
     steps:
-      - name: ① 배포 준비 · 봇 인증 정보 확인
-        id: credentials
-        run: |
-          if [ -z "$BOT_APP_ID" ] || [ -z "$BOT_PRIVATE_KEY" ]; then
-            echo "::error::Configure BOT_APP_ID and BOT_PRIVATE_KEY before enabling release automation."
-            exit 1
-          fi
-
       - name: ① 배포 준비 · 봇 토큰 생성
         id: bot
         uses: actions/create-github-app-token@v3
@@ -61,7 +58,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
-          token: ${{ steps.bot.outputs.token }}
+          persist-credentials: false
 
       - name: ① 배포 준비 · Node.js 설정
         id: node
@@ -93,35 +90,103 @@ jobs:
         id: package-check
         run: npm run ci
 
+      - name: ④ 패키지 검증 · 게시용 tarball 생성
+        id: pack
+        run: node --input-type=module -e "import { packRelease } from './.github/scripts/release.mjs'; packRelease();"
+
       - name: ⑤ main에 버전 커밋 및 태그 저장
         id: persist
-        uses: actions/github-script@v9
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+        run: |
+          gh auth setup-git
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          import { persist } from './.github/scripts/release.mjs';
+          const sha = await persist();
+          appendFileSync(process.env.GITHUB_OUTPUT, 'sha=' + sha + '\n');
+          NODE
+
+      - name: 게시용 tarball 및 릴리스 상태 전달
+        id: upload
+        uses: actions/upload-artifact@v4
         with:
-          github-token: ${{ steps.bot.outputs.token }}
-          script: |
-            const { persist } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/release.mjs`);
-            await persist();
+          name: release-package
+          path: |
+            ${{ runner.temp }}/package-release.tgz
+            ${{ runner.temp }}/package-release.json
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: 🚀 Publish Package to npm
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.release-sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+
+      - run: npm install --global npm@11.6.2 --ignore-scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-package
+          path: ${{ runner.temp }}
 
       - name: ⑥ npm 패키지 게시
-        id: npm-publish
-        uses: actions/github-script@v9
+        run: |
+          node --input-type=module <<'NODE'
+          import { publish } from './.github/scripts/release.mjs';
+          await publish({ core: { info: console.log } });
+          NODE
+
+  finalize:
+    name: 📝 Create GitHub Release and Sync dev
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      github-release: ${{ steps.github-release.outcome }}
+      sync: ${{ steps.sync.outcome }}
+    steps:
+      - name: 봇 토큰 생성
+        id: bot
+        uses: actions/create-github-app-token@v3
         with:
-          github-token: ${{ steps.bot.outputs.token }}
-          script: |
-            const { publish } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/release.mjs`);
-            await publish({ github, context, core });
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.release-sha }}
+          fetch-depth: 0
+          token: ${{ steps.bot.outputs.token }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-package
+          path: ${{ runner.temp }}
 
       - name: ⑦ GitHub Release 생성
         id: github-release
         uses: actions/github-script@v9
-        env:
-          NPM_PUBLISHED: ${{ steps.npm-publish.outcome == 'success' }}
         with:
           github-token: ${{ steps.bot.outputs.token }}
           script: |
             const { createRelease } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/release.mjs`);
             await createRelease({ github, context, core }, {
-              npmPublished: process.env.NPM_PUBLISHED === 'true',
+              npmPublished: true,
             });
 
       - name: ⑧ dev 동기화 PR 생성 및 자동 병합 설정
@@ -133,37 +198,52 @@ jobs:
             const { sync } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/release.mjs`);
             await sync({ github, context, core });
 
+  summary:
+    name: 📋 Release Summary
+    needs: [build, publish, finalize]
+    if: ${{ always() && needs.build.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
       - name: 배포 단계별 결과 요약
-        if: ${{ always() }}
         continue-on-error: true
         uses: actions/github-script@v9
         env:
-          RELEASE_STEPS: ${{ toJSON(steps) }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          PREPARE_SETUP: ${{ needs.build.outputs.setup }}
+          PREPARE_RELEASE: ${{ needs.build.outputs.prepare }}
+          PACKAGE_CHECK: ${{ needs.build.outputs.check }}
+          PERSIST: ${{ needs.build.outputs.persist }}
+          PUBLISH: ${{ needs.publish.result }}
+          FINALIZE_RESULT: ${{ needs.finalize.result }}
+          GITHUB_RELEASE: ${{ needs.finalize.outputs.github-release }}
+          SYNC: ${{ needs.finalize.outputs.sync }}
         with:
           script: |
-            const steps = JSON.parse(process.env.RELEASE_STEPS);
-            const result = (ids) => {
-              const outcomes = ids.map((id) => steps[id]?.outcome ?? 'skipped');
-              if (outcomes.includes('failure')) return '❌ 실패';
-              if (outcomes.includes('cancelled')) return '🛑 취소';
-              if (outcomes.every((outcome) => outcome === 'success')) return '✅ 성공';
-              return '⏭️ 미실행';
+            const labels = {
+              success: '✅ 성공',
+              failure: '❌ 실패',
+              cancelled: '🛑 취소',
+              skipped: '⏭️ 미실행',
             };
             const stages = [
-              ['① 배포 준비', ['credentials', 'bot', 'merge-config', 'checkout', 'node', 'npm-setup']],
-              ['② 버전 업데이트', ['prepare']],
-              ['③ CHANGELOG 작성', ['prepare']],
-              ['④ 패키지 검증', ['dependencies', 'release-tests', 'package-check']],
-              ['⑤ main 커밋 및 태그 저장', ['persist']],
-              ['⑥ npm 패키지 게시', ['npm-publish']],
-              ['⑦ GitHub Release 생성', ['github-release']],
-              ['⑧ dev 동기화 PR 및 자동 병합 설정', ['sync']],
+              ['① 배포 준비', process.env.PREPARE_SETUP, process.env.BUILD_RESULT],
+              ['② 버전 업데이트', process.env.PREPARE_RELEASE],
+              ['③ CHANGELOG 작성', process.env.PREPARE_RELEASE],
+              ['④ 패키지 검증', process.env.PACKAGE_CHECK],
+              ['⑤ main 커밋 및 태그 저장 · 산출물 전달', process.env.PERSIST],
+              ['⑥ npm 패키지 게시', process.env.PUBLISH],
+              ['⑦ GitHub Release 생성', process.env.GITHUB_RELEASE, process.env.FINALIZE_RESULT],
+              ['⑧ dev 동기화 PR 및 자동 병합 설정', process.env.SYNC],
             ];
             await core.summary
               .addHeading('배포 단계별 결과')
               .addTable([
                 [{ data: '단계', header: true }, { data: '결과', header: true }],
-                ...stages.map(([name, ids]) => [name, result(ids)]),
+                ...stages.map(([name, outcome, jobResult]) => [
+                  name,
+                  labels[outcome === 'skipped' || !outcome ? jobResult : outcome] ?? labels.skipped,
+                ]),
               ])
               .addRaw('버전 업데이트와 CHANGELOG 작성은 하나의 Step에서 함께 실행되어 같은 결과로 표시됩니다.\n\n')
               .addRaw('npm 게시 성공은 게시 명령 완료를 의미하며 레지스트리 공개까지 시간이 걸릴 수 있습니다. dev 동기화 성공은 PR 생성 및 자동 병합 설정 완료를 의미합니다.\n')
