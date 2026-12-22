@@ -13,6 +13,7 @@ import {
   publishedVersion,
   verifyPublished,
   sync,
+  packRelease,
   publish,
   createRelease,
   enableSyncAutoMerge,
@@ -38,6 +39,13 @@ test('npm publish precedes Release creation; retries preserve notes and disabled
         notes: 'New icon',
       }),
     );
+    packRelease();
+    const { integrity } = JSON.parse(
+      readFileSync(join(directory, 'package-release.json'), 'utf8'),
+    );
+    assert.match(integrity, /^sha512-/);
+    const tarball = join(directory, 'package-release.tgz');
+    assert.ok(readFileSync(tarball).length > 0);
     const calls = [];
     let skipped = false;
     let existing = null;
@@ -81,35 +89,32 @@ test('npm publish precedes Release creation; retries preserve notes and disabled
     };
     const dependencies = {
       npm: (args) => {
+        assert.deepEqual(args.slice(0, 2), ['publish', tarball]);
         calls.push(args[0]);
-        if (args[0] === 'pack')
-          return JSON.stringify([
-            { filename: 'icons.tgz', integrity: 'sha512-test' },
-          ]);
         if (failPublish) throw new Error('npm authentication failed');
       },
       registry: async () => metadata,
     };
     await publish({ github, context, core }, dependencies);
     await createRelease({ github, context, core }, { npmPublished: true });
-    assert.deepEqual(calls, ['pack', 'publish', 'release']);
+    assert.deepEqual(calls, ['publish', 'release']);
     calls.length = 0;
-    metadata = { dist: { integrity: 'sha512-test' } };
+    metadata = { dist: { integrity } };
     await publish({ github, context, core }, dependencies);
     await createRelease({ github, context, core }, { npmPublished: true });
-    assert.deepEqual(calls, ['pack', 'release']);
+    assert.deepEqual(calls, ['release']);
     calls.length = 0;
     existing = { id: 1, body: 'Maintainer edits', draft: false };
     await publish({ github, context, core }, dependencies);
     await createRelease({ github, context, core }, { npmPublished: true });
-    assert.deepEqual(calls, ['pack']);
+    assert.deepEqual(calls, []);
     calls.length = 0;
     metadata = { dist: { integrity: 'sha512-different' } };
     await assert.rejects(
       publish({ github, context, core }, dependencies),
       /different package/,
     );
-    assert.deepEqual(calls, ['pack']);
+    assert.deepEqual(calls, []);
     calls.length = 0;
     metadata = null;
     existing = null;
@@ -118,11 +123,18 @@ test('npm publish precedes Release creation; retries preserve notes and disabled
       publish({ github, context, core }, dependencies),
       /authentication failed/,
     );
-    assert.deepEqual(calls, ['pack', 'publish']);
+    assert.deepEqual(calls, ['publish']);
     calls.length = 0;
     skipped = true;
     await createRelease({ github, context, core });
     assert.deepEqual(calls, ['release']);
+    calls.length = 0;
+    writeFileSync(tarball, 'corrupted artifact');
+    await assert.rejects(
+      publish({ github, context, core }, dependencies),
+      /tarball does not match/,
+    );
+    assert.deepEqual(calls, []);
   } finally {
     process.chdir(before);
     if (oldTemp === undefined) delete process.env.RUNNER_TEMP;

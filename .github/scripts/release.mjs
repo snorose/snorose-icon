@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const run = (command, args) =>
@@ -10,7 +11,17 @@ const run = (command, args) =>
 const git = (...args) => run('git', args);
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const statePath = () => join(process.env.RUNNER_TEMP, 'package-release.json');
+const tarballPath = () => join(process.env.RUNNER_TEMP, 'package-release.tgz');
 const save = (state) => writeFileSync(statePath(), JSON.stringify(state));
+
+function configureGit() {
+  git('config', 'user.name', 'github-actions[bot]');
+  git(
+    'config',
+    'user.email',
+    '41898282+github-actions[bot]@users.noreply.github.com',
+  );
+}
 
 export function minorVersion(version) {
   const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
@@ -54,12 +65,7 @@ export async function prepare({ github, context, core }) {
       'Only a merged dev → main PR from this repository can release.',
     );
   }
-  git('config', 'user.name', 'github-actions[bot]');
-  git(
-    'config',
-    'user.email',
-    '41898282+github-actions[bot]@users.noreply.github.com',
-  );
+  configureGit();
   git('fetch', 'origin', 'main', 'dev', '--tags');
   const marker = `Release-PR: ${context.repo.owner}/${context.repo.repo}#${pr.number}`;
   const existing = git(
@@ -175,6 +181,7 @@ export async function persist() {
       `refs/tags/${state.tag}`,
     );
   save(state);
+  return state.sha;
 }
 
 export async function publishedVersion(name, version, request = fetch) {
@@ -196,26 +203,48 @@ export function verifyPublished(published, integrity) {
   }
 }
 
+export function packRelease() {
+  const state = json(statePath());
+  // npm pack does not record gitHead, so retries can compare the same package.
+  const [pack] = JSON.parse(
+    run('npm', [
+      'pack',
+      '--json',
+      '--pack-destination',
+      process.env.RUNNER_TEMP,
+    ]),
+  );
+  renameSync(join(process.env.RUNNER_TEMP, pack.filename), tarballPath());
+  save({ ...state, integrity: pack.integrity });
+}
+
 export async function publish(
   { core },
   { npm = (args) => run('npm', args), registry = publishedVersion } = {},
 ) {
   const state = json(statePath());
   const pkg = json('package.json');
-  // Compare the exact tarball on retries; npm pack does not record gitHead.
-  const [pack] = JSON.parse(
-    npm(['pack', '--json', '--pack-destination', process.env.RUNNER_TEMP]),
-  );
+  if (state.version !== pkg.version) {
+    throw new Error(
+      'The release state does not match the checked-out version.',
+    );
+  }
+  const digest = createHash('sha512')
+    .update(readFileSync(tarballPath()))
+    .digest('base64');
+  if (state.integrity !== `sha512-${digest}`) {
+    throw new Error('The release tarball does not match the verified package.');
+  }
   const published = await registry(pkg.name, state.version);
   if (published) {
-    verifyPublished(published, pack.integrity);
+    verifyPublished(published, state.integrity);
     core.info(
       `${pkg.name}@${state.version} already contains this tarball; skipping npm publish.`,
     );
   } else {
     npm([
       'publish',
-      join(process.env.RUNNER_TEMP, pack.filename),
+      tarballPath(),
       '--access',
       'public',
       '--tag',
@@ -304,6 +333,7 @@ export async function sync({ github, context, core }) {
     )
   )
     return;
+  configureGit();
   git('checkout', '-b', branch, 'origin/dev');
   try {
     git('cherry-pick', state.sha);
