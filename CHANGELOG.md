@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.11.0]
+
+## What's Changed
+* chore(release): v1.10.0 버전 및 릴리스 노트 동기화 by @snorose-icons-release[bot] in https://github.com/snorose/snorose-icon/pull/182
+* chore: Vite 개발 서버 보안 업데이트 by @misung-dev in https://github.com/snorose/snorose-icon/pull/187
+* chore(actions): PR 자동화 액션을 커밋 SHA로 고정 by @misung-dev in https://github.com/snorose/snorose-icon/pull/188
+* chore: npm 게시 워크플로 권한 분리 by @misung-dev in https://github.com/snorose/snorose-icon/pull/189
+* merge: dev to main (261222 ver.) by @misung-dev in https://github.com/snorose/snorose-icon/pull/190
+
+
+**Full Changelog**: https://github.com/snorose/snorose-icon/compare/v1.10.0...v1.11.0
+
 ## [1.10.0]
 
 ## What's Changed
