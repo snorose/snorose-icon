@@ -5,28 +5,28 @@ comment: |
 
 labels:
   '✨ Feature':
-    - '^feat: .+'
+    - '^feat(\([^()\s]+\))?: .+'
 
   '🐞 BugFix':
-    - '^fix: .+'
+    - '^fix(\([^()\s]+\))?: .+'
 
   '📄 Docs':
-    - '^docs: .+'
+    - '^docs(\([^()\s]+\))?: .+'
 
   '🧹 Chore':
-    - '^chore: .+'
+    - '^chore(\([^()\s]+\))?: .+'
 
   '🪄 Modify':
-    - '^modify: .+'
+    - '^modify(\([^()\s]+\))?: .+'
 
   '🎨 UI':
-    - '^style: .+'
+    - '^style(\([^()\s]+\))?: .+'
 
   '❄️ Release':
-    - '^merge: .+'
+    - '^merge(\([^()\s]+\))?: .+'
 
   '🛠️ Refactor':
-    - '^refactor: .+'
+    - '^refactor(\([^()\s]+\))?: .+'
 
   '🧪 Test':
-    - '^test: .+'
+    - '^test(\([^()\s]+\))?: .+'
