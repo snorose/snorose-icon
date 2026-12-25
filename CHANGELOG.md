@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.12.0]
+
+## What's Changed
+* chore(release): v1.11.0 버전 및 릴리스 노트 동기화 by @snorose-icons-release[bot] in https://github.com/snorose/snorose-icon/pull/191
+* chore(labeler): scope가 있는 PR 제목에도 자동 라벨 적용 by @misung-dev in https://github.com/snorose/snorose-icon/pull/195
+* chore(release): 아이콘 배포 후 프론트 업데이트 PR 자동 생성 by @misung-dev in https://github.com/snorose/snorose-icon/pull/193
+* merge: dev to main (261225 ver.) by @misung-dev in https://github.com/snorose/snorose-icon/pull/196
+
+
+**Full Changelog**: https://github.com/snorose/snorose-icon/compare/v1.11.0...v1.12.0
+
 ## [1.11.0]
 
 ## What's Changed
