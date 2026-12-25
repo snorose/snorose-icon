@@ -121,6 +121,8 @@ jobs:
   publish:
     name: 🚀 Publish Package to npm
     needs: build
+    outputs:
+      version: ${{ steps.npm-publish.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -145,10 +147,14 @@ jobs:
           path: ${{ runner.temp }}
 
       - name: ⑥ npm 패키지 게시
+        id: npm-publish
         run: |
           node --input-type=module <<'NODE'
           import { publish } from './.github/scripts/release.mjs';
           await publish({ core: { info: console.log } });
+          const { appendFileSync, readFileSync } = await import('node:fs');
+          const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+          appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
           NODE
 
   finalize:
@@ -198,9 +204,78 @@ jobs:
             const { sync } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/release.mjs`);
             await sync({ github, context, core });
 
+  update-frontend:
+    name: Open Frontend Icon Update PR
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: ⑨ 프론트 저장소용 봇 토큰 생성
+        id: front-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: snorose
+          repositories: snorose-front
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: ⑨ 프론트 소스 가져오기
+        id: front-checkout
+        uses: actions/checkout@v4
+        with:
+          repository: snorose/snorose-front
+          ref: dev
+          token: ${{ steps.front-token.outputs.token }}
+          path: snorose-front
+
+      - name: ⑨ 프론트 아이콘 의존성 업데이트 PR 생성
+        id: front-update
+        working-directory: snorose-front
+        env:
+          GH_TOKEN: ${{ steps.front-token.outputs.token }}
+          version: ${{ needs.publish.outputs.version }}
+        run: |
+          branch="chore/update-snorose-icons-$version"
+          existing_pr=$(gh pr list --base dev --head "$branch" --json url --jq '.[0].url // empty')
+          if [ -n "$existing_pr" ]; then
+            echo "Icon update PR already exists: $existing_pr"
+            exit 0
+          fi
+
+          for attempt in 1 2 3 4 5; do
+            if npm view "@snorose/icons@$version" version; then
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "::error::@snorose/icons@$version is unavailable from npm."
+              exit 1
+            fi
+            sleep 15
+          done
+
+          npm install --package-lock-only --ignore-scripts --save-prefix='^' "@snorose/icons@$version"
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "The frontend already uses @snorose/icons@$version."
+            exit 0
+          fi
+
+          git switch -c "$branch"
+          git add -- package.json package-lock.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "chore: @snorose/icons $version 업데이트"
+          if [ -z "$(git ls-remote --heads origin "refs/heads/$branch")" ]; then
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          gh pr create --base dev --head "$branch" \
+            --title "chore: @snorose/icons $version 업데이트" \
+            --body "npm에 게시된 @snorose/icons $version을 프론트에 반영합니다."
+
   summary:
     name: 📋 Release Summary
-    needs: [build, publish, finalize]
+    needs: [build, publish, finalize, update-frontend]
     if: ${{ always() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions: {}
@@ -218,6 +293,7 @@ jobs:
           FINALIZE_RESULT: ${{ needs.finalize.result }}
           GITHUB_RELEASE: ${{ needs.finalize.outputs.github-release }}
           SYNC: ${{ needs.finalize.outputs.sync }}
+          UPDATE_FRONTEND: ${{ needs.update-frontend.result }}
         with:
           script: |
             const labels = {
@@ -235,6 +311,7 @@ jobs:
               ['⑥ npm 패키지 게시', process.env.PUBLISH],
               ['⑦ GitHub Release 생성', process.env.GITHUB_RELEASE, process.env.FINALIZE_RESULT],
               ['⑧ dev 동기화 PR 및 자동 병합 설정', process.env.SYNC],
+              ['⑨ 프론트 아이콘 의존성 업데이트 PR', process.env.UPDATE_FRONTEND],
             ];
             await core.summary
               .addHeading('배포 단계별 결과')
